@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor de máquinas</title>
+  <style>
+    :root{
+      --bg:#f5f3f1;
+      --card:#f8f6f4;
+      --metric:#f0edeb;
+      --border:#d7d2cc;
+      --text:#21201f;
+      --muted:#6f6b66;
+      --purple:#5b4ce1;
+      --green:#24a06f;
+      --orange:#e39d1c;
+      --red:#db5a58;
+      --blue:#4086ff;
+      --sap-bg:#e8e4ff;
+      --sap-tx:#5d4fd8;
+      --browser-bg:#deecff;
+      --browser-tx:#2d6fc7;
+      --office-bg:#f7e7c8;
+      --office-tx:#8a5b16;
+      --py-bg:#dff2df;
+      --py-tx:#317d2d;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font-family: Inter, "Segoe UI", Arial, sans-serif;
+    }
+    .container{
+      max-width:1280px;
+      margin:0 auto;
+      padding:10px 8px 14px;
+    }
+    .topbar{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      margin-bottom:12px;
+    }
+    .title{
+      font-size:38px;
+      font-weight:700;
+      letter-spacing:-0.03em;
+      margin:0;
+    }
+    .subtitle{
+      margin-top:4px;
+      color:var(--muted);
+      font-size:20px;
+    }
+    .refresh-btn{
+      background:#f7f4f2;
+      border:1px solid #bfb8b0;
+      border-radius:16px;
+      padding:16px 26px;
+      font-size:24px;
+      color:#3a3733;
+      cursor:pointer;
+      box-shadow:0 1px 0 rgba(0,0,0,0.02);
+    }
+
+    .machine-selector{
+      display:flex;
+      gap:16px;
+      flex-wrap:wrap;
+      margin:12px 0 18px;
+    }
+    .machine-btn{
+      border:1px solid #c8c2bb;
+      background:#f8f6f4;
+      border-radius:16px;
+      padding:12px 22px;
+      font-size:30px;
+      color:#22201f;
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    .machine-btn.active{
+      box-shadow: inset 0 0 0 1px #9a92ec;
+    }
+    .status-dot{
+      width:10px;
+      height:10px;
+      border-radius:50%;
+      display:inline-block;
+    }
+
+    .tab-bar{
+      display:flex;
+      gap:40px;
+      border-bottom:1px solid var(--border);
+      margin-bottom:18px;
+      padding-left:2px;
+    }
+    .tab{
+      font-size:30px;
+      color:#47423d;
+      padding:10px 0 14px;
+      cursor:pointer;
+      position:relative;
+    }
+    .tab.active{
+      color:var(--purple);
+      font-weight:600;
+    }
+    .tab.active::after{
+      content:"";
+      position:absolute;
+      left:0;
+      right:0;
+      bottom:-1px;
+      height:4px;
+      background:var(--purple);
+      border-radius:4px;
+    }
+
+    .grid-4{
+      display:grid;
+      grid-template-columns:repeat(4, minmax(0,1fr));
+      gap:14px;
+      margin-bottom:16px;
+    }
+    .metric-card{
+      background:var(--metric);
+      border-radius:14px;
+      padding:22px 22px 20px;
+      min-height:164px;
+    }
+    .metric-label{
+      color:#4f4c49;
+      font-size:28px;
+      margin-bottom:6px;
+    }
+    .metric-value{
+      font-size:48px;
+      font-weight:700;
+      line-height:1.05;
+      margin-bottom:10px;
+    }
+    .metric-sub{
+      font-size:24px;
+      color:#6f6b66;
+      margin-top:6px;
+    }
+    .network-value{
+      font-size:44px;
+      font-weight:700;
+      line-height:1.05;
+      margin-bottom:6px;
+    }
+    .progress-wrap{
+      width:100%;
+      height:10px;
+      background:#ddd8d3;
+      border-radius:999px;
+      overflow:hidden;
+      margin-top:8px;
+    }
+    .progress-fill{
+      height:100%;
+      border-radius:999px;
+    }
+
+    .grid-2{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:14px;
+    }
+    .panel{
+      background:var(--card);
+      border:1px solid #c8c2bb;
+      border-radius:16px;
+      padding:18px 18px 16px;
+      min-height:372px;
+    }
+    .section-title{
+      font-size:32px;
+      letter-spacing:0.02em;
+      font-weight:700;
+      color:#4c4844;
+      margin-bottom:14px;
+    }
+
+    .chart-wrap{
+      width:100%;
+      height:300px;
+      padding:2px 4px 0 0;
+    }
+    .chart-svg text{
+      font-size:18px;
+      fill:#6f6b66;
+      font-family:Inter, "Segoe UI", Arial, sans-serif;
+    }
+    .chart-grid{
+      stroke:#dbd6d0;
+      stroke-width:1;
+    }
+    .chart-axis{
+      stroke:#a9a39c;
+      stroke-width:1;
+    }
+    .chart-line-cpu{
+      fill:none;
+      stroke:#24a06f;
+      stroke-width:4;
+      stroke-linecap:round;
+      stroke-linejoin:round;
+    }
+    .chart-line-ram{
+      fill:none;
+      stroke:#5348c7;
+      stroke-width:4;
+      stroke-linecap:round;
+      stroke-linejoin:round;
+    }
+    .chart-point-cpu{ fill:#24a06f; }
+    .chart-point-ram{ fill:#5348c7; }
+
+    .app-list{
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      margin-top:6px;
+    }
+    .app-row{
+      display:grid;
+      grid-template-columns:auto 1fr auto auto;
+      gap:18px;
+      align-items:center;
+      padding:8px 4px;
+      border-bottom:1px solid #ece8e2;
+    }
+    .app-row:last-child{
+      border-bottom:none;
+    }
+    .badge{
+      display:inline-block;
+      font-size:20px;
+      font-weight:700;
+      padding:6px 14px;
+      border-radius:999px;
+      line-height:1;
+    }
+    .badge.sap{ background:var(--sap-bg); color:var(--sap-tx); }
+    .badge.browser{ background:var(--browser-bg); color:var(--browser-tx); }
+    .badge.office{ background:var(--office-bg); color:var(--office-tx); }
+    .badge.python_script{ background:var(--py-bg); color:var(--py-tx); }
+    .badge.outro{ background:#ece8e4; color:#5f5b56; }
+
+    .app-name{
+      font-size:30px;
+      font-weight:700;
+      min-width:0;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .app-stat{
+      font-size:30px;
+      color:#3b3733;
+      white-space:nowrap;
+    }
+    .app-mini-bar{
+      margin-top:4px;
+      width:90px;
+      height:4px;
+      background:#ddd8d3;
+      border-radius:999px;
+      overflow:hidden;
+    }
+    .app-mini-fill{
+      height:100%;
+      background:#8ed05a;
+    }
+
+    .section{
+      display:none;
+    }
+    .section.active{
+      display:block;
+    }
+
+    .table-wrap{
+      background:var(--card);
+      border:1px solid #c8c2bb;
+      border-radius:16px;
+      overflow:hidden;
+      margin-bottom:14px;
+    }
+    table{
+      width:100%;
+      border-collapse:collapse;
+      font-size:18px;
+      background:var(--card);
+    }
+    th, td{
+      padding:12px 14px;
+      border-bottom:1px solid #ece8e2;
+      text-align:left;
+      vertical-align:middle;
+    }
+    th{
+      color:#57524d;
+      font-size:16px;
+      letter-spacing:0.03em;
+      text-transform:uppercase;
+      background:#f1eeeb;
+    }
+    tr:last-child td{
+      border-bottom:none;
+    }
+    .path{
+      max-width:420px;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+      color:#6b6762;
+    }
+
+    .aws-grid{
+      display:grid;
+      grid-template-columns:repeat(3, minmax(0,1fr));
+      gap:14px;
+      margin-bottom:14px;
+    }
+    .aws-rec{
+      background:var(--card);
+      border:1px solid #c8c2bb;
+      border-radius:16px;
+      padding:18px 20px;
+    }
+    .aws-head{
+      display:flex;
+      gap:12px;
+      align-items:flex-end;
+      margin-bottom:12px;
+    }
+    .aws-instance{
+      font-size:38px;
+      font-weight:700;
+    }
+    .aws-reason{
+      font-size:22px;
+      color:#66615c;
+    }
+    .aws-tip{
+      background:#e7f0fb;
+      color:#2260a9;
+      border-radius:12px;
+      padding:12px 14px;
+      font-size:22px;
+      margin-bottom:10px;
+    }
+    .muted{
+      color:#6f6b66;
+      font-size:22px;
+      line-height:1.4;
+    }
+    .summary-box{
+      margin-top:10px;
+      background:#f1eeeb;
+      border-radius:12px;
+      padding:12px 14px;
+      font-size:22px;
+      color:#4a4541;
+    }
+    .loader, .empty{
+      color:#6f6b66;
+      font-size:22px;
+      padding:10px 0;
+    }
+
+    @media (max-width: 1100px){
+      .title{font-size:28px}
+      .subtitle,.tab,.machine-btn,.section-title,.app-name,.app-stat,.aws-instance,.muted,.summary-box{font-size:18px}
+      .metric-label{font-size:18px}
+      .metric-value{font-size:30px}
+      .metric-sub,.badge{font-size:14px}
+      .refresh-btn{font-size:18px; padding:10px 18px}
+      .grid-4,.grid-2,.aws-grid{grid-template-columns:1fr}
+      .tab-bar{gap:18px}
+      .app-row{grid-template-columns:auto 1fr}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1 class="title">Monitor de máquinas</h1>
+        <div class="subtitle" id="last-update">Atualizado em --:--:--</div>
+      </div>
+      <button class="refresh-btn" id="btn-refresh">Atualizar</button>
+    </div>
+
+    <div class="machine-selector" id="machine-btns"></div>
+
+    <div class="tab-bar">
+      <div class="tab active" data-tab="overview">Visão geral</div>
+      <div class="tab" data-tab="processos">Processos</div>
+      <div class="tab" data-tab="aws">Dimensionamento AWS</div>
+    </div>
+
+    <div class="section active" id="tab-overview">
+      <div class="grid-4" id="metrics-cards"></div>
+      <div class="grid-2">
+        <div class="panel">
+          <div class="section-title">USO AO LONGO DO TEMPO</div>
+          <div class="chart-wrap" id="chart-wrap"></div>
+        </div>
+        <div class="panel">
+          <div class="section-title">APLICATIVOS ABERTOS</div>
+          <div class="app-list" id="apps-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" id="tab-processos">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>PID</th>
+              <th>Categoria</th>
+              <th>Processo</th>
+              <th>Script / caminho</th>
+              <th>CPU</th>
+              <th>RAM</th>
+              <th>Threads</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="scripts-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Categoria</th>
+              <th>Aplicativo</th>
+              <th>CPU</th>
+              <th>RAM</th>
+              <th>Status</th>
+              <th>Uptime</th>
+            </tr>
+          </thead>
+          <tbody id="apps-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section" id="tab-aws">
+      <div class="aws-grid" id="aws-cards"></div>
+      <div class="aws-rec" id="aws-rec"></div>
+    </div>
+  </div>
+
+  <script>
+    let machines = [];
+    let currentMachine = 0;
+
+    function fmtNumber(v, decimals=0){
+      const n = Number(v || 0);
+      return n.toLocaleString('pt-BR', {minimumFractionDigits:decimals, maximumFractionDigits:decimals});
+    }
+
+    function fmtTime(iso){
+      if(!iso) return '--:--:--';
+      const d = new Date(iso);
+      return d.toLocaleTimeString('pt-BR');
+    }
+
+    function statusColor(cpu){
+      const v = Number(cpu || 0);
+      if(v >= 85) return '#db5a58';
+      if(v >= 60) return '#e39d1c';
+      return '#24a06f';
+    }
+
+    function badgeLabel(cat){
+      const map = {
+        sap: 'SAP',
+        browser: 'Browser',
+        office: 'Office',
+        python_script: 'Python',
+        banco_dados: 'Banco',
+        outro: 'Outro'
+      };
+      return map[cat] || cat || 'Outro';
+    }
+
+    function buildMachineButtons(){
+      const wrap = document.getElementById('machine-btns');
+      wrap.innerHTML = '';
+      machines.forEach((m, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'machine-btn' + (idx === currentMachine ? ' active' : '');
+        btn.innerHTML = `${m.name} <span class="status-dot" style="background:${statusColor(m.cpu)}"></span>`;
+        btn.addEventListener('click', () => {
+          currentMachine = idx;
+          buildMachineButtons();
+          render();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function renderMetrics(m){
+      document.getElementById('metrics-cards').innerHTML = `
+        <div class="metric-card">
+          <div class="metric-label">CPU total</div>
+          <div class="metric-value" style="color:${statusColor(m.cpu)}">${fmtNumber(m.cpu)}%</div>
+          <div class="progress-wrap"><div class="progress-fill" style="width:${Math.min(100, m.cpu)}%; background:${statusColor(m.cpu)}"></div></div>
+          <div class="metric-sub">${fmtNumber(m.cpu_threads)} threads / ${fmtNumber(m.cpu_nucleos)} núcleos</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">RAM usada</div>
+          <div class="metric-value" style="color:${statusColor(m.ram_pct)}">${fmtNumber(m.ram_pct)}%</div>
+          <div class="progress-wrap"><div class="progress-fill" style="width:${Math.min(100, m.ram_pct)}%; background:#e39d1c"></div></div>
+          <div class="metric-sub">${fmtNumber(m.ram_gb,1)}GB / ${fmtNumber(m.ram_total,0)}GB</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Disco usado</div>
+          <div class="metric-value" style="color:${statusColor(m.disk)}">${fmtNumber(m.disk)}%</div>
+          <div class="progress-wrap"><div class="progress-fill" style="width:${Math.min(100, m.disk)}%; background:#e39d1c"></div></div>
+          <div class="metric-sub">${fmtNumber(m.disk_livre,0)}GB livre</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Rede</div>
+          <div class="network-value">${fmtNumber(m.net_recv,0)}MB</div>
+          <div class="metric-sub">Recebido | Enviado: ${fmtNumber(m.net_sent,0)}MB</div>
+        </div>
+      `;
+    }
+
+    function renderApps(m){
+      const apps = (m.apps || []).slice(0, 8);
+      const wrap = document.getElementById('apps-list');
+      if(!apps.length){
+        wrap.innerHTML = '<div class="empty">Nenhum aplicativo relevante no snapshot.</div>';
+        return;
+      }
+
+      wrap.innerHTML = apps.map(a => `
+        <div class="app-row">
+          <div><span class="badge ${a.cat || 'outro'}">${badgeLabel(a.cat)}</span></div>
+          <div class="app-name">${a.nome}</div>
+          <div class="app-stat">CPU ${fmtNumber(a.cpu)}%
+            <div class="app-mini-bar"><div class="app-mini-fill" style="width:${Math.min(100, Number(a.cpu||0)*2)}%"></div></div>
+          </div>
+          <div class="app-stat">${fmtNumber(a.ram,0)}MB</div>
+        </div>
+      `).join('');
+    }
+
+    function linePoints(values, width, height, padL, padR, padT, padB){
+      const plotW = width - padL - padR;
+      const plotH = height - padT - padB;
+      return values.map((v, i) => {
+        const x = padL + (plotW * (values.length === 1 ? 0.5 : i / (values.length - 1)));
+        const y = padT + (plotH * (1 - (Number(v || 0) / 100)));
+        return [x, y];
+      });
+    }
+
+    function renderChart(m){
+      const width = 560, height = 280;
+      const padL = 50, padR = 12, padT = 8, padB = 28;
+      const cpu = (m.history && m.history.cpu && m.history.cpu.length) ? m.history.cpu : [0];
+      const ram = (m.history && m.history.ram && m.history.ram.length) ? m.history.ram : [0];
+      const labels = (m.history && m.history.labels && m.history.labels.length) ? m.history.labels : ['agora'];
+      const cpuPts = linePoints(cpu, width, height, padL, padR, padT, padB);
+      const ramPts = linePoints(ram, width, height, padL, padR, padT, padB);
+      const cpuPoly = cpuPts.map(p => p.join(',')).join(' ');
+      const ramPoly = ramPts.map(p => p.join(',')).join(' ');
+      const yTicks = [0, 25, 50, 75, 100];
+      const plotH = height - padT - padB;
+      const plotW = width - padL - padR;
+
+      const grid = yTicks.map(t => {
+        const y = padT + plotH * (1 - t / 100);
+        return `<g>
+          <line class="chart-grid" x1="${padL}" y1="${y}" x2="${width-padR}" y2="${y}"></line>
+          <text x="${padL-12}" y="${y+5}" text-anchor="end">${t}</text>
+        </g>`;
+      }).join('');
+
+      const xLabels = labels.map((lab, i) => {
+        const x = padL + (plotW * (labels.length === 1 ? 0.5 : i / (labels.length - 1)));
+        return `<text x="${x}" y="${height-4}" text-anchor="middle">${lab}</text>`;
+      }).join('');
+
+      const cpuDots = cpuPts.map(p => `<circle class="chart-point-cpu" cx="${p[0]}" cy="${p[1]}" r="3.5"></circle>`).join('');
+      const ramDots = ramPts.map(p => `<circle class="chart-point-ram" cx="${p[0]}" cy="${p[1]}" r="3.5"></circle>`).join('');
+
+      document.getElementById('chart-wrap').innerHTML = `
+        <svg class="chart-svg" viewBox="0 0 ${width} ${height}" width="100%" height="100%">
+          ${grid}
+          <line class="chart-axis" x1="${padL}" y1="${height-padB}" x2="${width-padR}" y2="${height-padB}"></line>
+          <polyline class="chart-line-ram" points="${ramPoly}"></polyline>
+          <polyline class="chart-line-cpu" points="${cpuPoly}"></polyline>
+          ${ramDots}
+          ${cpuDots}
+          ${xLabels}
+        </svg>
+      `;
+    }
+
+    function secondsToText(s){
+      const n = Number(s || 0);
+      const h = Math.floor(n / 3600);
+      const m = Math.floor((n % 3600) / 60);
+      if(h > 0) return `${h}h ${m}m`;
+      return `${m}m`;
+    }
+
+    function renderProcessTables(m){
+      const scripts = document.getElementById('scripts-tbody');
+      const apps = document.getElementById('apps-tbody');
+
+      const scriptRows = (m.scripts || []).map(p => `
+        <tr>
+          <td>${p.pid}</td>
+          <td><span class="badge ${p.cat || 'outro'}">${badgeLabel(p.cat)}</span></td>
+          <td>${p.nome}</td>
+          <td class="path">${p.path || '-'}</td>
+          <td>${fmtNumber(p.cpu)}%</td>
+          <td>${fmtNumber(p.ram,0)}MB</td>
+          <td>${fmtNumber(p.threads)}</td>
+          <td>${p.status || '-'}</td>
+        </tr>
+      `).join('');
+
+      scripts.innerHTML = scriptRows || '<tr><td colspan="8" class="empty">Nenhum script Python ativo.</td></tr>';
+
+      const appRows = (m.apps || []).map(a => `
+        <tr>
+          <td><span class="badge ${a.cat || 'outro'}">${badgeLabel(a.cat)}</span></td>
+          <td>${a.nome}</td>
+          <td>${fmtNumber(a.cpu)}%</td>
+          <td>${fmtNumber(a.ram,0)}MB</td>
+          <td>${a.status || '-'}</td>
+          <td>${secondsToText(a.uptime)}</td>
+        </tr>
+      `).join('');
+
+      apps.innerHTML = appRows || '<tr><td colspan="6" class="empty">Nenhum app relevante no snapshot.</td></tr>';
+    }
+
+    function renderAws(m){
+      const a = m.aws || {};
+      document.getElementById('aws-cards').innerHTML = `
+        <div class="metric-card">
+          <div class="metric-label">CPU média</div>
+          <div class="metric-value" style="color:${statusColor(a.cpu_media)}">${fmtNumber(a.cpu_media)}%</div>
+          <div class="metric-sub">Pico ${fmtNumber(a.cpu_pico)}%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">RAM máxima usada</div>
+          <div class="metric-value" style="color:${statusColor(a.ram_max_pct)}">${fmtNumber(a.ram_max_gb,1)}GB</div>
+          <div class="metric-sub">de ${fmtNumber(m.ram_total,1)}GB disponíveis</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Disco ocupado</div>
+          <div class="metric-value" style="color:${statusColor(a.disk_pct)}">${fmtNumber(a.disk_pct)}%</div>
+          <div class="metric-sub">${fmtNumber(m.disk_livre,1)}GB livres</div>
+        </div>
+      `;
+
+      const needsGui = (m.apps || []).some(x => x.cat === 'sap')
+        ? 'SAP detectado. Para automações com interface gráfica, considere Windows Server com RDP.'
+        : 'Sem dependência gráfica evidente no snapshot. Linux headless pode ser suficiente, dependendo da stack.';
+
+      document.getElementById('aws-rec').innerHTML = `
+        <div class="section-title">RECOMENDAÇÃO EC2</div>
+        <div class="aws-head">
+          <div class="aws-instance">${a.instance || '-'}</div>
+          <div class="aws-reason">${a.reason || '-'}</div>
+        </div>
+        <div class="aws-tip">${needsGui}</div>
+        <div class="muted">
+          Sugestão baseada no histórico recente, no uso atual de CPU/RAM e na presença de scripts Python e aplicativos auxiliares.
+        </div>
+        <div class="summary-box">
+          Hostname: <strong>${m.name}</strong> · IP: <strong>${m.ip}</strong> · SO: <strong>${m.so}</strong><br>
+          Processos ativos: <strong>${fmtNumber(m.total_processos)}</strong> · Scripts Python: <strong>${(m.scripts || []).length}</strong>
+        </div>
+      `;
+    }
+
+    function render(){
+      if(!machines.length) return;
+      const m = machines[currentMachine];
+      document.getElementById('last-update').textContent = `Atualizado às ${fmtTime(m.updated_at)}`;
+      renderMetrics(m);
+      renderChart(m);
+      renderApps(m);
+      renderProcessTables(m);
+      renderAws(m);
+    }
+
+    async function loadData(){
+      try{
+        const res = await fetch('/api/machines', {cache:'no-store'});
+        const data = await res.json();
+        if(data.error){
+          throw new Error(data.error);
+        }
+        machines = data.machines || [];
+        if(!machines.length){
+          document.getElementById('machine-btns').innerHTML = '<div class="empty">Nenhuma máquina encontrada no banco.</div>';
+          return;
+        }
+        if(currentMachine >= machines.length){
+          currentMachine = 0;
+        }
+        buildMachineButtons();
+        render();
+      }catch(err){
+        document.getElementById('machine-btns').innerHTML = `<div class="empty">Erro ao carregar dados: ${err.message}</div>`;
+      }
+    }
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('.section').forEach(x => x.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('btn-refresh').addEventListener('click', loadData);
+
+    loadData();
+    setInterval(loadData, 30000);
+  </script>
+</body>
+</html>
